@@ -26,6 +26,16 @@ async function initDatabase() {
       CREATE TABLE IF NOT EXISTS subjects (id SERIAL PRIMARY KEY, name VARCHAR(100), color VARCHAR(20));
       CREATE TABLE IF NOT EXISTS tasks (id SERIAL PRIMARY KEY, subject_id INT, title VARCHAR(200), type VARCHAR(50), due_date DATE, status VARCHAR(20) DEFAULT 'pendiente', target_grade FLOAT);
       CREATE TABLE IF NOT EXISTS flashcards (id SERIAL PRIMARY KEY, subject_id INT, question TEXT, answer TEXT, difficulty VARCHAR(20) DEFAULT 'nuevo');
+      CREATE TABLE IF NOT EXISTS schedules (
+        id SERIAL PRIMARY KEY,
+        subject_id INT REFERENCES subjects(id) ON DELETE CASCADE,
+        day_of_week VARCHAR(20),
+        start_time TIME,
+        end_time TIME,
+        classroom VARCHAR(50),
+        professor VARCHAR(100),
+        virtual_link TEXT
+      );
     `);
     console.log('✅ Base de datos inicializada.');
   } catch (err) {
