@@ -89,6 +89,35 @@ app.delete('/api/:table/:id', async (req, res) => {
   res.status(200).json({ message: 'Deleted' });
 });
 
+app.post('/api/schedules/import', async (req, res) => {
+  const schedules = req.body;
+  if (!Array.isArray(schedules)) return res.status(400).json({ error: 'Invalid data format' });
+  
+  if (pool) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const s of schedules) {
+        await client.query(
+          'INSERT INTO schedules (subject_id, day_of_week, start_time, end_time, classroom, professor, virtual_link) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+          [s.subject_id, s.day_of_week, s.start_time, s.end_time, s.classroom, s.professor, s.virtual_link]
+        );
+      }
+      await client.query('COMMIT');
+      res.status(201).json({ message: 'Imported successfully' });
+    } catch (e) {
+      await client.query('ROLLBACK');
+      res.status(500).json({ error: e.message });
+    } finally {
+      client.release();
+    }
+  } else {
+    // Memory fallback
+    schedules.forEach(s => memoryDb.schedules.push({ ...s, id: memoryDb.schedules.length + 1 }));
+    res.status(201).json({ message: 'Imported successfully' });
+  }
+});
+
 initDatabase().then(() => {
   app.listen(PORT, () => console.log(`🚀 Servidor en http://localhost:${PORT}`));
 });
