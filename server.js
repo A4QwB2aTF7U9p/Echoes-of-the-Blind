@@ -13,30 +13,21 @@ const pool = process.env.DATABASE_URL ? new Pool({
   ssl: isProduction ? { rejectUnauthorized: false } : false
 }) : null;
 
-// Inicialización automática de BD
+// Memoria local como fallback
+let memoryDb = { subjects: [], tasks: [], flashcards: [] };
+
 async function initDatabase() {
   if (!pool) {
-    console.warn('⚠️ No DATABASE_URL encontrada. Funcionando en modo simulación local.');
+    console.warn('⚠️ Sin DATABASE_URL. Funcionando en memoria local.');
     return;
   }
   try {
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS scores (
-        id SERIAL PRIMARY KEY,
-        username VARCHAR(50),
-        score INT,
-        steps INT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
-      CREATE TABLE IF NOT EXISTS profiles (
-        user_id VARCHAR(100 PRIMARY KEY),
-        high_contrast BOOLEAN,
-        screen_reader_mode BOOLEAN,
-        master_volume FLOAT,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      );
+      CREATE TABLE IF NOT EXISTS subjects (id SERIAL PRIMARY KEY, name VARCHAR(100), color VARCHAR(20));
+      CREATE TABLE IF NOT EXISTS tasks (id SERIAL PRIMARY KEY, subject_id INT, title VARCHAR(200), type VARCHAR(50), due_date DATE, status VARCHAR(20) DEFAULT 'pendiente', target_grade FLOAT);
+      CREATE TABLE IF NOT EXISTS flashcards (id SERIAL PRIMARY KEY, subject_id INT, question TEXT, answer TEXT, difficulty VARCHAR(20) DEFAULT 'nuevo');
     `);
-    console.log('✅ Base de datos inicializada correctamente.');
+    console.log('✅ Base de datos inicializada.');
   } catch (err) {
     console.error('❌ Error inicializando BD:', err);
   }
@@ -45,45 +36,47 @@ async function initDatabase() {
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Endpoints
-app.get('/api/scores', async (req, res) => {
-  if (!pool) return res.json([]);
+// API Endpoints
+const getDb = async (table) => {
+  if (pool) {
+    const { rows } = await pool.query(`SELECT * FROM ${table}`);
+    return rows;
+  }
+  return memoryDb[table];
+};
+
+app.get('/api/:table', async (req, res) => {
   try {
-    const { rows } = await pool.query('SELECT * FROM scores ORDER BY score DESC LIMIT 10');
-    res.json(rows);
+    const data = await getDb(req.params.table);
+    res.json(data);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/scores', async (req, res) => {
-  if (!pool) return res.status(201).json({ message: 'Simulated save' });
-  const { username, score, steps } = req.body;
-  try {
-    await pool.query('INSERT INTO scores (username, score, steps) VALUES ($1, $2, $3)', [username, score, steps]);
-    res.status(201).json({ message: 'Score saved' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+app.post('/api/:table', async (req, res) => {
+  const table = req.params.table;
+  const data = req.body;
+  if (pool) {
+    const keys = Object.keys(data).join(', ');
+    const values = Object.values(data);
+    const placeholders = values.map((_, i) => `$${i + 1}`).join(', ');
+    await pool.query(`INSERT INTO ${table} (${keys}) VALUES (${placeholders})`, values);
+  } else {
+    data.id = memoryDb[table].length + 1;
+    memoryDb[table].push(data);
   }
+  res.status(201).json({ message: 'Saved' });
 });
 
-app.post('/api/settings', async (req, res) => {
-  if (!pool) return res.status(200).json({ message: 'Simulated settings save' });
-  const { user_id, high_contrast, screen_reader_mode, master_volume } = req.body;
-  try {
-    await pool.query(`
-      INSERT INTO profiles (user_id, high_contrast, screen_reader_mode, master_volume, updated_at)
-      VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
-      ON CONFLICT (user_id) DO UPDATE SET
-        high_contrast = EXCLUDED.high_contrast,
-        screen_reader_mode = EXCLUDED.screen_reader_mode,
-        master_volume = EXCLUDED.master_volume,
-        updated_at = CURRENT_TIMESTAMP
-    `, [user_id, high_contrast, screen_reader_mode, master_volume]);
-    res.status(200).json({ message: 'Settings saved' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+app.delete('/api/:table/:id', async (req, res) => {
+  const { table, id } = req.params;
+  if (pool) {
+    await pool.query(`DELETE FROM ${table} WHERE id = $1`, [id]);
+  } else {
+    memoryDb[table] = memoryDb[table].filter(item => item.id != id);
   }
+  res.status(200).json({ message: 'Deleted' });
 });
 
 initDatabase().then(() => {

@@ -1,7 +1,7 @@
 {
-  "name": "echoes-of-the-blind",
+  "name": "eduhub-app",
   "version": "1.0.0",
-  "description": "Spatial Audio Accessibility Game",
+  "description": "Student Productivity and Organization Platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

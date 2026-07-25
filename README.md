@@ -1,38 +1,22 @@
-# Echoes of the Blind
+# EduHub
 
-Un juego de aventura basado en la **Audioaccesibilidad Inclusiva**, diseñado para ser jugado utilizando principalmente el sonido espacial (Web Audio API) y la ecolocalización.
+Plataforma de organización y productividad para estudiantes, enfocada en técnicas de estudio activo.
 
-## Características Técnicas
-- **Motor de Audio:** Web Audio API con `PannerNode` (HRTF) para posicionamiento 3D realista.
-- **Accesibilidad:** Soporte TTS (SpeechSynthesis), feedback táctil, diseño de alto contraste.
-- **Frontend:** SPA Vanilla JS con Tailwind CSS.
-- **Backend:** Node.js (Express) + PostgreSQL (con soporte SSL).
+## Características
+- **Agenda:** Gestión de tareas y exámenes.
+- **Calculadora:** Proyección de calificaciones necesarias.
+- **Flashcards:** Fichas de estudio con efecto flip 3D.
+- **Pomodoro:** Temporizador de enfoque.
 
 ## Esquema SQL
 ```sql
-CREATE TABLE scores (
-  id SERIAL PRIMARY KEY,
-  username VARCHAR(50),
-  score INT,
-  steps INT,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-CREATE TABLE profiles (
-  user_id VARCHAR(100) PRIMARY KEY,
-  high_contrast BOOLEAN,
-  screen_reader_mode BOOLEAN,
-  master_volume FLOAT,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+CREATE TABLE subjects (id SERIAL PRIMARY KEY, name VARCHAR(100), color VARCHAR(20));
+CREATE TABLE tasks (id SERIAL PRIMARY KEY, subject_id INT, title VARCHAR(200), type VARCHAR(50), due_date DATE, status VARCHAR(20) DEFAULT 'pendiente', target_grade FLOAT);
+CREATE TABLE flashcards (id SERIAL PRIMARY KEY, subject_id INT, question TEXT, answer TEXT, difficulty VARCHAR(20) DEFAULT 'nuevo');
 ```
 
 ## Despliegue en Railway
-1. Conecta este repositorio a [Railway](https://railway.app/).
-2. Añade una base de datos PostgreSQL.
-3. Railway configurará automáticamente `DATABASE_URL`.
-4. El servidor se iniciará automáticamente usando el script `start`.
-
-## Modelo de Negocio (Freemium)
-- **Gratis:** Juego base, laberintos generados, tabla de clasificación.
-- **Premium ($4.99):** Niveles sin fin, skins sonoros, sin límites de ecolocalización.
-- **Proyección:** Con 10,000 usuarios activos mensuales y un 5% de conversión, ingresos estimados de $2,495 USD/mes.
+1. Conecta el repo a Railway.
+2. Añade PostgreSQL.
+3. Railway configurará `DATABASE_URL` automáticamente.
+4. Ejecuta `npm start`.
